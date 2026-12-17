@@ -6,6 +6,7 @@ from app.core.exceptions import register_exception_handlers
 from app.core.logging import get_logger, setup_logging
 from app.modules.zones.router import router as zones_router
 from app.modules.clients.router import router as clients_router
+from app.modules.livreurs.router import router as livreurs_router
 
 setup_logging()
 logger = get_logger(__name__)
@@ -17,6 +18,9 @@ app = FastAPI(
 )
 app.include_router(zones_router)
 app.include_router(clients_router)
+app.include_router(livreurs_router)
+
+
 register_exception_handlers(app)
 
 
