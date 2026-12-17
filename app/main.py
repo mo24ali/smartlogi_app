@@ -5,6 +5,7 @@ from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import get_logger, setup_logging
 from app.modules.zones.router import router as zones_router
+from app.modules.clients.router import router as clients_router
 
 setup_logging()
 logger = get_logger(__name__)
