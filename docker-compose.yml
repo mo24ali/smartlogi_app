@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: smartlogi-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-smartlogi_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - smartlogi_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-smartlogi_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - smartlogi_net
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: smartlogi-api
+    env_file:
+      - .env
+    environment:
+      # Si DATABASE_URL dans .env pointe vers localhost, adapte-la ou surcharge-la ici pour le réseau Docker :
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql+psycopg2://postgres:postgres@db:5432/smartlogi_db}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - smartlogi_net
+
+volumes:
+  smartlogi_pgdata:
+
+networks:
+  smartlogi_net:
