@@ -16,7 +16,7 @@ app = FastAPI(
     version="0.1.0",
 )
 app.include_router(zones_router)
-
+app.include_router(clients_router)
 register_exception_handlers(app)
 
 
