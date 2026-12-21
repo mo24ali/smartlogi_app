@@ -91,12 +91,12 @@ def main() -> None:
         livreurs = [post(client, "/livreurs", l) for l in livreurs_data]
 
         colis_specs = [
-            ("Commande montre KRONO", 0.8, "express", "Safi", 0, 0, 0, 0, ["collecte", "en_stock"]),
+            ("Commande montre KRONO", 0.8, "haute", "Safi", 0, 0, 0, 0, ["collecte", "en_stock"]),
             ("Pieces electroniques", 3.4, "normale", "Marrakech", 1, 1, 1, 1, ["collecte"]),
-            ("Documents contractuels", 0.5, "urgente", "Rabat", 2, 2, 2, 2, []),
+            ("Documents contractuels", 0.5, "haute", "Rabat", 2, 2, 2, 2, []),
             ("Lot emballage cafe", 6.2, "normale", "Casablanca", 0, 2, 3, 3, ["collecte", "en_stock", "en_transit"]),
             ("Accessoires studio", 2.1, "normale", "Safi", 1, 0, 0, 0, []),
-            ("Colis e-commerce #106", 1.2, "express", "Marrakech", 2, 1, 1, 1, ["collecte"]),
+            ("Colis e-commerce #106", 1.2, "haute", "Marrakech", 2, 1, 1, 1, ["collecte"]),
         ]
 
         created_colis = []

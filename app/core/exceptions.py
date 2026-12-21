@@ -55,6 +55,25 @@ class ExternalServiceException(AppException):
             details=details,
         )
 
+class BusinessRuleException(AppException):
+    def __init__(self, message: str = "Regle metier violee", details: Any = None) -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            code="BUSINESS_RULE_VIOLATION",
+            details=details,
+        )
+
+
+class ServiqUnavailableException(AppException):
+    def __init__(self, message: str = "Service Serviq indisponible", details: Any = None) -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            code="SERVIQ_UNAVAILABLE",
+            details=details,
+        )
+
 
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppException)

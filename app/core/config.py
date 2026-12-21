@@ -9,9 +9,9 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str
 
-    SERVIQ_API_URL: str
+    SERVIQ_API_URL: str = "http://localhost:9000/api/v1/chat"
     SERVIQ_API_KEY: str = ""
-    SERVIQ_TIMEOUT_SECONDS: float = 15.0
+    SERVIQ_TIMEOUT_SECONDS: float = 10.0
 
     model_config = SettingsConfigDict(
         env_file=".env",

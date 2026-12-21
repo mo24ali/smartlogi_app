@@ -176,6 +176,7 @@ class ColisService:
                 f"Transition de statut invalide : '{colis.statut.value}' -> '{payload.statut.value}'"
             )
 
+        previous_statut = colis.statut.value if hasattr(colis.statut, "value") else colis.statut
         updated = self.repo.update_status_with_history(
             colis=colis,
             new_statut=payload.statut,
@@ -186,11 +187,14 @@ class ColisService:
                 else None
             ),
         )
+        new_statut = updated.statut.value if hasattr(updated.statut, "value") else updated.statut
         logger.info(
             "Transition statut colis : colis_id=%s ancien=%s nouveau=%s",
             updated.id,
-            ALLOWED_TRANSITIONS_SOURCE := list(ALLOWED_TRANSITIONS.keys())[0] if False else payload.statut.value,
-            updated.statut.value,
+            #previous_statut.value,
+            #updated.statut.value,
+            previous_statut,
+            new_statut,
         )
         return to_colis_response(updated)
 

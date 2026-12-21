@@ -15,22 +15,30 @@ class ZoneService:
 
     def create_zone(self, payload: ZoneCreate) -> ZoneResponse:
         zone = self.repo.create(
-            nom=payload.nom.strp(),
+            nom=payload.nom.strip(),
             code_postal=payload.code_postal.strip(),
         )
-        logger.indo("Zone creee : id=%s nom=%s cp=%s", zone.id, zone.nom, zone.code_postal)
+        logger.info("Zone creee : id=%s nom=%s cp=%s", zone.id, zone.nom, zone.code_postal)
+        return to_zone_response(zone)
+
+    def get_zone(self, zone_id: int) -> ZoneResponse:
+        zone = self.repo.get_by_id(zone_id)
+        if zone is None:
+            raise NotFoundException(f"Zone {zone_id} introuvable")
         return to_zone_response(zone)
 
     def list_zones(
-            self,
-            page: int=1,
-            size: int = 20,
-            sort_by: str="id",
-            sort_dir: str="asc",
+        self,
+        page: int = 1,
+        size: int = 20,
+        search: str | None = None,
+        sort_by: str = "id",
+        sort_dir: str = "asc",
     ) -> ZoneListResponse:
         zones, total = self.repo.list_paginated(
             page=page,
             size=size,
+            search=search,
             sort_by=sort_by,
             sort_dir=sort_dir,
         )
