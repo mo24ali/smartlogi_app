@@ -8,6 +8,7 @@ from app.core.database import Base
 
 if TYPE_CHECKING:
     from app.modules.colis.models import Colis
+    from app.modules.auth.models import Utilisateur
 
 
 class ClientExpediteur(Base):
@@ -21,7 +22,9 @@ class ClientExpediteur(Base):
     adresse: Mapped[str] = mapped_column(String(255), nullable=False)
 
     colis: Mapped[list["Colis"]] = relationship(back_populates="client_expediteur")
-
+    utilisateur: Mapped["Utilisateur | None"] = relationship(
+        "Utilisateur", back_populates="client_expediteur", uselist=False
+    )
 
 class Destinataire(Base):
     __tablename__ = "destinataires"

@@ -12,6 +12,10 @@ from app.modules.clients.router import router as clients_router
 from app.modules.livreurs.router import router as livreurs_router
 from app.modules.colis.router import router as colis_router
 from app.modules.chatbot.router import router as chatbot_router
+from app.modules.auth.router import router as auth_router
+from fastapi import Request
+from fastapi.responses import JSONResponse
+from app.core.exceptions import AppException
 
 setup_logging()
 logger = get_logger(__name__)
@@ -34,7 +38,7 @@ app.include_router(clients_router)
 app.include_router(livreurs_router)
 app.include_router(colis_router)
 app.include_router(chatbot_router)
-
+app.include_router(auth_router)
 register_exception_handlers(app)
 
 
@@ -43,5 +47,10 @@ def health_check() -> dict[str, str]:
     return {"status": "ok", "service": settings.APP_NAME}
 
 
-
+@app.exception_handler(AppException)
+async def app_exception_handler(request: Request, exc: AppException):
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"error": {"code": exc.code, "message": exc.message, "details": None}},
+    )
 

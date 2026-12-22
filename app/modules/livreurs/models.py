@@ -9,6 +9,8 @@ from app.core.database import Base
 if TYPE_CHECKING:
     from app.modules.colis.models import Colis
     from app.modules.zones.models import Zone
+    from app.modules.auth.models import Utilisateur
+
 
 
 class Livreur(Base):
@@ -27,3 +29,6 @@ class Livreur(Base):
 
     zone: Mapped["Zone"] = relationship(back_populates="livreurs")
     colis: Mapped[list["Colis"]] = relationship(back_populates="livreur")
+    utilisateur: Mapped["Utilisateur | None"] = relationship(
+        "Utilisateur", back_populates="livreur", uselist=False
+    )

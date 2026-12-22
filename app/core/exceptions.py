@@ -64,6 +64,9 @@ class BusinessRuleException(AppException):
             details=details,
         )
 
+class UnauthorizedException(AppException):
+    def __init__(self, message: str = "Non authentifie") -> None:
+        super().__init__(message=message, code="UNAUTHORIZED", status_code=401)
 
 class ServiqUnavailableException(AppException):
     def __init__(self, message: str = "Service Serviq indisponible", details: Any = None) -> None:

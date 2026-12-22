@@ -56,8 +56,38 @@ def test_health_and_openapi(client: TestClient) -> None:
     openapi = client.get("/openapi.json")
     assert openapi.status_code == 200
     paths = openapi.json()["paths"]
-    for prefix in ("/zones", "/clients/expediteurs", "/clients/destinataires", "/livreurs", "/colis", "/chatbot/message"):
+    for prefix in ("/zones", "/clients/expediteurs", "/clients/destinataires", "/livreurs", "/colis", "/chatbot/message", "/auth"):
         assert any(path.startswith(prefix) for path in paths), f"Missing route prefix: {prefix}"
+
+
+def test_auth_register_login_and_me(client: TestClient) -> None:
+    registered = client.post(
+        "/auth/register",
+        json={
+            "email": "auth.smoke@example.com",
+            "password": "correct-horse-battery-staple",
+            "nom": "El Amrani",
+            "prenom": "Youssef",
+            "telephone": "+212600000010",
+            "adresse": "Safi",
+        },
+    )
+    assert registered.status_code == 201, registered.text
+    user = registered.json()
+    assert user["is_active"] is True
+    assert user["role"] == "CLIENT_EXPEDITEUR"
+    assert "password_hash" not in user
+
+    logged_in = client.post(
+        "/auth/login",
+        json={"email": "auth.smoke@example.com", "password": "correct-horse-battery-staple"},
+    )
+    assert logged_in.status_code == 200, logged_in.text
+    token = logged_in.json()["access_token"]
+
+    me = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert me.status_code == 200, me.text
+    assert me.json()["id"] == user["id"]
 
 
 def test_end_to_end_parcel_rules_and_atomic_history(client: TestClient) -> None:
