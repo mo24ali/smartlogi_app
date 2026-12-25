@@ -59,6 +59,9 @@ class Colis(Base):
         server_default=func.now(),
         nullable=False,
     )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
 
     zone: Mapped["Zone"] = relationship(back_populates="colis")
     livreur: Mapped["Livreur | None"] = relationship(back_populates="colis")

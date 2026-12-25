@@ -1,9 +1,9 @@
+import jwt
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-import jwt
 from sqlalchemy.orm import Session
 
-from app.core.database import get_db  # adjust to your DB session dependency
+from app.core.database import get_db
 from app.core.exceptions import AppException, UnauthorizedException
 from app.modules.auth.models import UserRole, Utilisateur
 from app.modules.auth.repository import AuthRepository
@@ -27,7 +27,7 @@ def get_current_user(
     try:
         payload = decode_access_token(credentials.credentials)
         user_id = int(payload["sub"])
-    except (jwt.PyJWTError, KeyError, ValueError) as exc:
+    except (jwt.PyJWTError, KeyError, TypeError, ValueError) as exc:
         raise UnauthorizedException("Token expire ou invalide") from exc
 
     user = AuthRepository(db).get_by_id(user_id)

@@ -1,6 +1,8 @@
 from sqlalchemy.orm import Session
 
+from app.core.dependencies import ForbiddenException
 from app.core.exceptions import BusinessRuleException, NotFoundException
+from app.modules.auth.models import UserRole, Utilisateur
 from app.core.logging import get_logger
 from app.modules.colis._mapper import (
     to_colis_list_response,
@@ -47,7 +49,17 @@ class ColisService:
                     f"Le livreur {livreur_id} (zone {livreur.id_zone}) ne correspond pas a la zone {zone_id} du colis"
                 )
 
-    def create_colis(self, payload: ColisCreate) -> ColisResponse:
+    def _check_owner(self, colis, user: Utilisateur) -> None:
+        if user.role == UserRole.CLIENT_EXPEDITEUR and user.client_expediteur_id != colis.idclientexpediteur:
+            raise ForbiddenException()
+        if user.role == UserRole.LIVREUR and (user.livreur_id is None or user.livreur_id != colis.idlivreur):
+            raise ForbiddenException()
+
+    def create_colis(self, payload: ColisCreate, current_user: Utilisateur | None = None) -> ColisResponse:
+        if current_user and current_user.role == UserRole.CLIENT_EXPEDITEUR:
+            if current_user.client_expediteur_id is None:
+                raise ForbiddenException()
+            payload.idclientexpediteur = current_user.client_expediteur_id
         if not self.repo.expediteur_exists(payload.idclientexpediteur):
             raise NotFoundException(
                 f"Client expediteur {payload.idclientexpediteur} introuvable"
@@ -86,10 +98,12 @@ class ColisService:
         )
         return to_colis_response(colis)
 
-    def get_colis(self, colis_id: int) -> ColisResponse:
+    def get_colis(self, colis_id: int, current_user: Utilisateur | None = None) -> ColisResponse:
         colis = self.repo.get_by_id(colis_id)
         if colis is None:
             raise NotFoundException(f"Colis {colis_id} introuvable")
+        if current_user:
+            self._check_owner(colis, current_user)
         return to_colis_response(colis)
 
     def list_colis(
@@ -103,6 +117,7 @@ class ColisService:
         search: str | None = None,
         sort_by: str = "id",
         sort_dir: str = "desc",
+        current_user: Utilisateur | None = None,
     ) -> ColisListResponse:
         items, total = self.repo.list_paginated(
             page=page,
@@ -114,13 +129,17 @@ class ColisService:
             search=search,
             sort_by=sort_by,
             sort_dir=sort_dir,
+            owner_client_id=(current_user.client_expediteur_id if current_user and current_user.role == UserRole.CLIENT_EXPEDITEUR else None),
+            assigned_livreur_id=(current_user.livreur_id if current_user and current_user.role == UserRole.LIVREUR else None),
         )
         return to_colis_list_response(items=items, total=total, page=page, size=size)
 
-    def update_colis(self, colis_id: int, payload: ColisUpdate) -> ColisResponse:
+    def update_colis(self, colis_id: int, payload: ColisUpdate, current_user: Utilisateur | None = None) -> ColisResponse:
         colis = self.repo.get_by_id(colis_id)
         if colis is None:
             raise NotFoundException(f"Colis {colis_id} introuvable")
+        if current_user:
+            self._check_owner(colis, current_user)
 
         updated = self.repo.update_metadata(
             colis=colis,
@@ -165,10 +184,13 @@ class ColisService:
         self,
         colis_id: int,
         payload: ColisStatusUpdateRequest,
+        current_user: Utilisateur | None = None,
     ) -> ColisResponse:
         colis = self.repo.get_by_id(colis_id)
         if colis is None:
             raise NotFoundException(f"Colis {colis_id} introuvable")
+        if current_user:
+            self._check_owner(colis, current_user)
 
         allowed_next = ALLOWED_TRANSITIONS.get(colis.statut, set())
         if payload.statut not in allowed_next:
@@ -198,10 +220,12 @@ class ColisService:
         )
         return to_colis_response(updated)
 
-    def get_historique(self, colis_id: int) -> list[HistoriqueLivraisonResponse]:
+    def get_historique(self, colis_id: int, current_user: Utilisateur | None = None) -> list[HistoriqueLivraisonResponse]:
         colis = self.repo.get_by_id(colis_id)
         if colis is None:
             raise NotFoundException(f"Colis {colis_id} introuvable")
+        if current_user:
+            self._check_owner(colis, current_user)
         items = self.repo.get_historique(colis_id)
         return [to_historique_response(item) for item in items]
 

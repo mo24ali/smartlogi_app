@@ -1,5 +1,6 @@
 ## it uses the TestClient, an isolated SQLite test DB via get_db
 from collections.abc import Generator
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,6 +11,10 @@ from sqlalchemy.pool import StaticPool
 from app.core.database import Base, get_db
 from app.main import app
 from app.modules.chatbot.client import ServiqClient, ServiqUnavailableException
+from app.modules.auth.models import UserRole, Utilisateur
+from app.modules.auth.security import create_access_token
+from app.modules.colis.service import ColisService
+from app.core.dependencies import ForbiddenException
 
 
 @pytest.fixture()
@@ -31,6 +36,19 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient, None, None]
 
     app.dependency_overrides[get_db] = override_get_db
 
+    db = TestingSessionLocal()
+    manager = Utilisateur(
+        email="rbac.manager@example.com",
+        password_hash="test-only",
+        role=UserRole.GESTIONAIRE,
+        is_active=True,
+    )
+    db.add(manager)
+    db.commit()
+    db.refresh(manager)
+    manager_token = create_access_token(manager.id, manager.role.value)
+    db.close()
+
     # Default mock for Serviq HTTP client (override per test as needed)
     monkeypatch.setattr(
         ServiqClient,
@@ -42,6 +60,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient, None, None]
     )
 
     with TestClient(app) as test_client:
+        test_client.headers["Authorization"] = f"Bearer {manager_token}"
         yield test_client
 
     app.dependency_overrides.clear()
@@ -56,7 +75,7 @@ def test_health_and_openapi(client: TestClient) -> None:
     openapi = client.get("/openapi.json")
     assert openapi.status_code == 200
     paths = openapi.json()["paths"]
-    for prefix in ("/zones", "/clients/expediteurs", "/clients/destinataires", "/livreurs", "/colis", "/chatbot/message", "/auth"):
+    for prefix in ("/zones", "/clients/expediteurs", "/clients/destinataires", "/livreurs", "/colis", "/public/colis", "/chatbot/message", "/auth"):
         assert any(path.startswith(prefix) for path in paths), f"Missing route prefix: {prefix}"
 
 
@@ -88,6 +107,50 @@ def test_auth_register_login_and_me(client: TestClient) -> None:
     me = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert me.status_code == 200, me.text
     assert me.json()["id"] == user["id"]
+
+
+def test_rbac_rejects_anonymous_and_client_admin_access(client: TestClient) -> None:
+    client.headers.pop("Authorization", None)
+    anonymous = client.get("/zones")
+    assert anonymous.status_code == 401
+
+    registered = client.post(
+        "/auth/register",
+        json={
+            "email": "rbac.client@example.com",
+            "password": "correct-horse-battery-staple",
+            "nom": "Test",
+            "prenom": "Client",
+            "telephone": "+212600000011",
+            "adresse": "Safi",
+        },
+    )
+    assert registered.status_code == 201, registered.text
+    login = client.post(
+        "/auth/login",
+        json={"email": "rbac.client@example.com", "password": "correct-horse-battery-staple"},
+    )
+    assert login.status_code == 200, login.text
+    client_token = login.json()["access_token"]
+
+    forbidden = client.get("/zones", headers={"Authorization": f"Bearer {client_token}"})
+    assert forbidden.status_code == 403
+
+    anonymous_colis = client.get("/colis")
+    assert anonymous_colis.status_code == 401
+    anonymous_chat = client.post("/chatbot/message", json={"message": "hello"})
+    assert anonymous_chat.status_code == 401
+
+
+def test_parcel_owner_check_rejects_other_sender_and_driver() -> None:
+    service = ColisService(db=None)  # ownership check does not access persistence
+    parcel = SimpleNamespace(idclientexpediteur=10, idlivreur=20)
+    other_sender = SimpleNamespace(role=UserRole.CLIENT_EXPEDITEUR, client_expediteur_id=11, livreur_id=None)
+    other_driver = SimpleNamespace(role=UserRole.LIVREUR, client_expediteur_id=None, livreur_id=21)
+    with pytest.raises(ForbiddenException):
+        service._check_owner(parcel, other_sender)
+    with pytest.raises(ForbiddenException):
+        service._check_owner(parcel, other_driver)
 
 
 def test_end_to_end_parcel_rules_and_atomic_history(client: TestClient) -> None:
@@ -167,6 +230,12 @@ def test_end_to_end_parcel_rules_and_atomic_history(client: TestClient) -> None:
     assert colis["statut"] == "cree"
     assert len(colis["historiques"]) == 1
     assert colis["historiques"][0]["statut"] == "cree"
+
+    public_status = client.get(f"/public/colis/{colis_id}/statut")
+    assert public_status.status_code == 200, public_status.text
+    assert public_status.json()["ville_destination"] == "Safi"
+    assert set(public_status.json()) == {"id", "statut", "ville_destination", "updated_at"}
+    assert client.get("/public/colis/99999/statut").status_code == 404
 
     # 2. Driver zone mismatch must be rejected
     bad_assign = client.patch(f"/colis/{colis_id}/livreur", json={"idlivreur": livreur_b.json()["id"]})

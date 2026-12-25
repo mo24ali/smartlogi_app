@@ -55,6 +55,8 @@ class ColisRepository:
         search: str | None = None,
         sort_by: str = "id",
         sort_dir: str = "desc",
+        owner_client_id: int | None = None,
+        assigned_livreur_id: int | None = None,
     ) -> tuple[list[Colis], int]:
         allowed_sort_columns = {
             "id": Colis.id,
@@ -69,6 +71,11 @@ class ColisRepository:
         order_clause = desc(column) if sort_dir.lower() == "desc" else asc(column)
 
         stmt = select(Colis).options(selectinload(Colis.historiques))
+
+        if owner_client_id is not None:
+            stmt = stmt.where(Colis.idclientexpediteur == owner_client_id)
+        if assigned_livreur_id is not None:
+            stmt = stmt.where(Colis.idlivreur == assigned_livreur_id)
 
         if statut is not None:
             stmt = stmt.where(Colis.statut == statut)

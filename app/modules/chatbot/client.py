@@ -85,21 +85,20 @@ class ServiqClient:
                 )
                 response.raise_for_status()
         except httpx.TimeoutException as exc:
-            logger.warning("Timeout lors de l'appel a Serviq (%s)", self.base_url)
+            logger.warning("Timeout lors de l'appel a Serviq")
             raise ServiqUnavailableException(
                 "Le service chatbot Serviq a expire (timeout)"
             ) from exc
         except httpx.RequestError as exc:
-            logger.error("Erreur reseau vers Serviq (%s) : %s", self.base_url, exc)
+            logger.error("Erreur reseau vers Serviq")
             raise ServiqUnavailableException(
                 "Impossible de joindre le service chatbot Serviq"
             ) from exc
         except httpx.HTTPStatusError as exc:
             status_code = exc.response.status_code
             logger.error(
-                "Erreur HTTP retournee par Serviq : status=%s body=%s",
+                "Erreur HTTP retournee par Serviq : status=%s",
                 status_code,
-                exc.response.text[:300],
             )
             raise ServiqUnavailableException(
                 f"Le service chatbot Serviq a retourne une erreur ({status_code})"

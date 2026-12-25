@@ -2,6 +2,8 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.dependencies import require_roles
+from app.modules.auth.models import UserRole
 from app.modules.clients.schemas import (
     ClientExpediteurCreate,
     ClientExpediteurListResponse,
@@ -14,7 +16,11 @@ from app.modules.clients.schemas import (
 )
 from app.modules.clients.service import ClientService
 
-router = APIRouter(prefix="/clients", tags=["Clients"])
+router = APIRouter(
+    prefix="/clients",
+    tags=["Clients"],
+    dependencies=[Depends(require_roles(UserRole.GESTIONAIRE))],
+)
 
 
 def get_client_service(db: Session = Depends(get_db)) -> ClientService:

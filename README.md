@@ -1,29 +1,53 @@
-# SmartLogi SDMS Backend (`serviq_app`)
+# SmartLogi SDMS API
 
-Backend API for parcel and delivery logistics management built with **FastAPI**, **SQLAlchemy 2.0**, **Pydantic 2**, **PostgreSQL 16**, **Alembic**, **httpx**, and **Docker Compose**.
+SmartLogi SDMS (`serviq_app`) is a FastAPI backend for parcel logistics: sender and recipient records, delivery zones, driver assignments, parcel status/history, JWT authentication, and an optional Serviq chatbot integration.
 
-## Architecture
+## Prerequisites
 
-Each domain module (`zones`, `clients`, `livreurs`, `colis`, `chatbot`) follows a strict layered architecture:
+- Docker Engine and Docker Compose plugin
+- Python 3.12+ and `pip` for local development/tests
 
-* `router.py` — HTTP routing and dependency injection
-* `service.py` — business rules, orchestration, logging, and domain exceptions
-* `repository.py` — SQLAlchemy persistence and queries
-* `_mapper.py` — explicit ORM / external-payload to Pydantic schema mapping
-* `schemas.py` — Pydantic 2 request and response models
+## Configure the environment
 
-### Key Business Rules
-* Creating a parcel (`colis`) in status `cree` atomically creates its initial `historiques_livraison` record.
-* Parcel status transitions are strictly sequential (`cree -> collecte -> en_stock -> en_transit -> livre`) with atomic history logging.
-* Assigning a driver (`livreur`) verifies that `livreur.id_zone == colis.idzone`.
-* The `chatbot` module integrates with the external **Serviq** API via `httpx` and returns controlled errors (`502`) when unavailable.
+```bash
+cp .env.example .env
+```
 
-## Environment Setup
+Set `DATABASE_URL` to your local PostgreSQL URL when running Alembic or the API directly on the host. Compose configures the API container to use its `db` service. Set a strong, private `JWT_SECRET_KEY`; configure `SERVIQ_API_URL`, `SERVIQ_API_KEY`, and `SERVIQ_TIMEOUT_SECONDS` for your Serviq deployment. Do not commit `.env` or real credentials.
 
-Copy `.env.example` to `.env` and configure your values (never commit `.env`):
+## Start with Docker Compose
 
-```env
-DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/smartlogi_db
-SERVIQ_API_URL=http://localhost:9000/api/v1/chat
-SERVIQ_API_KEY=your_api_key_here
-SERVIQ_TIMEOUT_SECONDS=10.0
+```bash
+docker compose up --build -d
+docker compose ps
+```
+
+The API container runs `alembic upgrade head` before starting Uvicorn and is available at `http://localhost:8000`. View logs with `docker compose logs -f api`. To stop the stack, run `docker compose down` (add `-v` only if you intend to remove the PostgreSQL data volume).
+
+To apply migrations manually from the host environment:
+
+```bash
+alembic upgrade head
+```
+
+Ensure the active `.env` `DATABASE_URL` points at the intended PostgreSQL database before running this command.
+
+## Run tests
+
+```bash
+python -m pip install -r requirements.txt
+pytest -q
+```
+
+The automated tests use an isolated in-memory SQLite database for API tests and mocked Serviq requests; they do not require a running PostgreSQL or Serviq service.
+
+## API groups and access
+
+- `/auth/register`, `/auth/login`: public sender registration and login. `/auth/me` requires a valid bearer token.
+- `/public/colis/{id}/statut`: public tracking with only parcel ID, status, destination city, and update timestamp.
+- `/colis`: parcel operations. Managers can administer all parcels; sender clients are scoped to their own parcels; drivers are scoped to assigned parcels. Parcel creation is available to managers and sender clients, assignment/deletion to managers, and status changes to managers and assigned drivers.
+- `/zones`, `/clients/expediteurs`, `/clients/destinataires`, `/livreurs`: manager-only reference data administration.
+- `/chatbot/message`: authenticated users; requires a configured Serviq upstream to return a real response.
+- `/health`: manager-protected health endpoint.
+
+Protected requests use `Authorization: Bearer <access_token>`. Interactive API docs are available at `/docs`.

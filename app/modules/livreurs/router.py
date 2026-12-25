@@ -2,6 +2,8 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.dependencies import require_roles
+from app.modules.auth.models import UserRole
 from app.modules.livreurs.schemas import (
     LivreurCreate,
     LivreurListResponse,
@@ -10,7 +12,11 @@ from app.modules.livreurs.schemas import (
 )
 from app.modules.livreurs.service import LivreurService
 
-router = APIRouter(prefix="/livreurs", tags=["Livreurs"])
+router = APIRouter(
+    prefix="/livreurs",
+    tags=["Livreurs"],
+    dependencies=[Depends(require_roles(UserRole.GESTIONAIRE))],
+)
 
 
 def get_livreur_service(db: Session = Depends(get_db)) -> LivreurService:
